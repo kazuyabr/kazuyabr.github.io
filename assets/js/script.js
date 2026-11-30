@@ -244,7 +244,11 @@ function renderServices() {
 }
 
 function renderTestimonials() {
-  const items = t('testimonials') || [];
+  const items = PROFILE.testimonials || [];
+  if (!items.length) {
+    document.getElementById('testimonialsList').innerHTML = '';
+    return;
+  }
   document.getElementById('testimonialsList').innerHTML = items.map((item, i) => `
     <li class="testimonials-item">
       <div class="content-card" data-testimonials-item>
