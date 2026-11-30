@@ -54,15 +54,24 @@ const sidebarBtn = document.querySelector('[data-sidebar-btn]');
 sidebarBtn?.addEventListener('click', () => elementToggleFunc(sidebar));
 
 /* ---------- Navegação SPA ---------- */
+const NAV_PAGE_MAP = {
+  'nav.about': 'sobre',
+  'nav.resume': 'curriculo',
+  'nav.portfolio': 'portifólio',
+  'nav.blog': 'blog',
+  'nav.contact': 'contact'
+};
+
 const navigationLinks = document.querySelectorAll('[data-nav-link]');
 const pages = document.querySelectorAll('[data-page]');
 
 navigationLinks.forEach(link => {
   link.addEventListener('click', () => {
-    const target = link.getAttribute('data-i18n'); // chave i18n → página
+    const navKey = link.getAttribute('data-i18n');
+    const pageKey = NAV_PAGE_MAP[navKey];
     pages.forEach(p => p.classList.remove('active'));
     navigationLinks.forEach(l => l.classList.remove('active'));
-    const page = document.querySelector(`[data-page="${target.replace('nav.', '')}"]`);
+    const page = document.querySelector(`[data-page="${pageKey}"]`);
     if (page) page.classList.add('active');
     link.classList.add('active');
     window.scrollTo(0, 0);
