@@ -3,6 +3,8 @@
    - Alternância de idioma (PT-BR padrão / EN)
    - Navegação SPA
    - Integração GitHub API (projetos) + LinkedIn
+   - Preview dinâmico do GitHub Pages
+   - Blog integrado com artigos do LinkedIn
    ============================================================ */
 'use strict';
 
@@ -10,6 +12,7 @@
 let LANG = localStorage.getItem('lang') || 'pt';
 let CURRENT_FILTER = 'all';
 let GITHUB_REPOS = [];
+let BLOG_POSTS = []; // artigos do LinkedIn
 
 /* ---------- Helpers i18n ---------- */
 function t(path) {
@@ -43,6 +46,7 @@ function toggleLang() {
   renderResume();
   renderFilters();
   renderProjects();
+  renderBlog();
 }
 
 /* ---------- Toggle genérico ---------- */
@@ -147,7 +151,7 @@ function bindFilterEvents() {
   document.querySelectorAll('[data-select-item]').forEach(item => {
     item.onclick = () => {
       CURRENT_FILTER = item.dataset.filterKey;
-      document.querySelector('[data-selecct-value]').textContent = item.textContent;
+      document.querySelector('[data Selecct-value]').textContent = item.textContent;
       elementToggleFunc(document.querySelector('[data-select]'));
       renderProjects();
     };
@@ -160,7 +164,7 @@ function bindFilterEvents() {
 /* ---------- Integração GitHub ---------- */
 async function fetchGithubRepos() {
   const msg = document.getElementById('projectsMsg');
-  if (msg) { msg.style.display = 'block'; msg.textContent = t('portfolio.loading'); }
+  if (msg) { msg.style.display = 'block'; msg.textContent = t('portfolio.empty'); }
 
   try {
     const res = await fetch(window.PROFILE.integrations.github.reposUrl);
@@ -230,6 +234,27 @@ function renderProjects() {
   }).join('');
 }
 
+/* ---------- Blog (LinkedIn articles) ---------- */
+function renderBlog() {
+  const container = document.getElementById('blog-empty');
+  if (!container) return;
+
+  if (BLOG_POSTS.length === 0) {
+    container.innerHTML = '<p data-i18n="blog.empty">Em breve novos artigos por aqui!</p>';
+    return;
+  }
+
+  container.innerHTML = BLOG_POSTS.map(post => `
+    <article data-i18n="blog.post" id="${post.id}">
+      <header>
+        <h2 class="h2 article-title" data-i18n="${post.title}">${post.title}</h2>
+      </header>
+      <section class="blog-content">
+        <p data-i18n="${post.text}">${post.text}</p>
+      </section>
+    </article>`).join('');
+}
+
 /* ---------- Formulário de contato ---------- */
 const form = document.querySelector('[data-form]');
 const formInputs = document.querySelectorAll('[data-form-input]');
@@ -277,3 +302,4 @@ applyTranslations();
 renderResume();
 renderFilters();
 fetchGithubRepos();
+renderBlog();

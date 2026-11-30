@@ -37,6 +37,28 @@ window.PROFILE = {
     { key: "facebook", icon: "logo-facebook", url: "https://www.facebook.com/sulivan.leite" }
   ],
 
+  // ----- ARTIGOS DO BLOG (LinkedIn) -----
+  blogPosts: [
+    {
+      id: "post-1",
+      title: { pt: "Como Integrar IA em Sistemas Reais", en: "How to Integrate AI into Real Systems" },
+      text: {
+        pt: "Neste artigo, mostro como agentes de IA podem ser integrados em fluxos de trabalho reais, desde a coleta de dados até a entrega de resultados acionáveis. Abordo desde a escolha do modelo até a orquestração de múltiplas chamadas de API.",
+        en: "In this article, I show how AI agents can be integrated into real workflows, from data collection to delivering actionable results. I cover everything from model selection to orchestrating multiple API calls."
+      },
+      url: "https://linkedin.com/in/sulivan-leite"
+    },
+    {
+      id: "post-2",
+      title: { pt: "Arquitetura de E-commerce Escalável", en: "Scalable E-commerce Architecture" },
+      text: {
+        pt: "E-commerce moderno exige mais do que uma loja bonita. Neste post, detalho a stack completa — frontend, backend, pagamentos e deploy — para suportar milhares de transações diárias sem downtime.",
+        en: "Modern e-commerce requires more than a pretty store. In this post, I detail the complete stack — frontend, backend, payments and deployment — to handle thousands of daily transactions without downtime."
+      },
+      url: "https://linkedin.com/in/sulivan-leite"
+    }
+  ],
+
   // Fallback usado caso a API do GitHub esteja indisponível.
   fallbackProjects: [
     { name: "Jogatinando", description: { pt: "Portal de games e conteúdo.", en: "Games portal and content." }, html_url: "https://www.jogatinando.com.br/", language: "JavaScript", category: "plataformas", topics: ["site"] },
