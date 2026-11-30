@@ -1,173 +1,368 @@
 /* ============================================================
-   CURRÍCULO INTERATIVO — script principal
-   - Alternância de idioma (PT-BR padrão / EN)
-   - Navegação SPA
-   - Integração GitHub API (projetos) + LinkedIn
-   - Preview dinâmico do GitHub Pages
-   - Blog integrado com artigos do LinkedIn
+   CURRÍCULO INTERATIVO — renderização 100% dinâmica
+   Todo o conteúdo vem de window.PROFILE (data.js) + window.I18N
    ============================================================ */
 'use strict';
 
-/* ---------- Estado global ---------- */
+/* ---------- Estado ---------- */
 let LANG = localStorage.getItem('lang') || 'pt';
 let CURRENT_FILTER = 'all';
 let GITHUB_REPOS = [];
-let BLOG_POSTS = []; // artigos do LinkedIn
 
-/* ---------- Helpers i18n ---------- */
+const CATEGORY_KEYS = ['all', 'ecommerce', 'financeiro', 'games', 'ia', 'backend', 'seguranca', 'plataformas'];
+
+/* ---------- i18n helper ---------- */
 function t(path) {
   const parts = path.split('.');
-  let cur = window.I18N[LANG];
+  let cur = window.I18N?.[LANG];
   for (const p of parts) {
     if (cur == null) return path;
-    cur = p.endsWith(']')
-      ? cur[parseInt(p.match(/\[(\d+)\]/)[1], 10)]
-      : cur[p];
+    if (p.endsWith(']')) {
+      const idx = p.match(/\[(\d+)\]/);
+      cur = idx ? cur[parseInt(idx[1], 10)] : cur[p];
+    } else {
+      cur = cur[p];
+    }
   }
   return cur ?? path;
 }
 
-function applyTranslations() {
-  document.documentElement.lang = LANG === 'pt' ? 'pt-BR' : 'en';
-  document.title = t('documentTitle');
-  document.querySelectorAll('[data-i18n]').forEach(el => {
-    const key = el.getAttribute('data-i18n');
-    el.innerHTML = t(key);
-  });
-  const langLabel = document.getElementById('langLabel');
-  if (langLabel) langLabel.textContent = LANG === 'pt' ? 'PT' : 'EN';
-}
-
-/* ---------- Alternância de idioma ---------- */
-function toggleLang() {
-  LANG = LANG === 'pt' ? 'en' : 'pt';
-  localStorage.setItem('lang', LANG);
-  applyTranslations();
-  renderResume();
-  renderFilters();
-  renderProjects();
-  renderBlog();
-}
-
-/* ---------- Toggle genérico ---------- */
-const elementToggleFunc = (elem) => elem.classList.toggle('active');
-
-/* ---------- Sidebar mobile ---------- */
-const sidebar = document.querySelector('[data-sidebar]');
-const sidebarBtn = document.querySelector('[data-sidebar-btn]');
-sidebarBtn?.addEventListener('click', () => elementToggleFunc(sidebar));
-
-/* ---------- Navegação SPA ---------- */
-const NAV_PAGE_MAP = {
-  'nav.about': 'sobre',
-  'nav.resume': 'curriculo',
-  'nav.portfolio': 'portifólio',
-  'nav.blog': 'blog',
-  'nav.contact': 'contact'
-};
-
-const navigationLinks = document.querySelectorAll('[data-nav-link]');
-const pages = document.querySelectorAll('[data-page]');
-
-navigationLinks.forEach(link => {
-  link.addEventListener('click', () => {
-    const navKey = link.getAttribute('data-i18n');
-    const pageKey = NAV_PAGE_MAP[navKey];
-    pages.forEach(p => p.classList.remove('active'));
-    navigationLinks.forEach(l => l.classList.remove('active'));
-    const page = document.querySelector(`[data-page="${pageKey}"]`);
-    if (page) page.classList.add('active');
-    link.classList.add('active');
-    window.scrollTo(0, 0);
-  });
+/* ---------- Boot ---------- */
+document.addEventListener('DOMContentLoaded', () => {
+  buildShell();
+  applyLanguage();
+  bindEvents();
+  loadGithubRepos();
 });
 
-/* ---------- Currículo (dinâmico) ---------- */
+/* ---------- Constrói o HTML base ---------- */
+function buildShell() {
+  document.body.innerHTML = `
+    <main>
+      <aside class="sidebar" data-sidebar>
+        <div class="sidebar-info">
+          <figure class="avatar-box">
+            <img src="${PROFILE.avatar}" alt="${PROFILE.name}" width="80">
+          </figure>
+          <div class="info-content">
+            <h1 class="name" title="${PROFILE.name}">${PROFILE.name}</h1>
+            <p class="title" data-i18n="sidebar.role"></p>
+          </div>
+          <button class="info_more-btn" data-sidebar-btn>
+            <span data-i18n="sidebar.showContacts"></span>
+            <ion-icon name="chevron-down"></ion-icon>
+          </button>
+        </div>
+        <div class="sidebar-info_more">
+          <div class="separator"></div>
+          <ul class="contacts-list" id="contactsList"></ul>
+          <div class="separator"></div>
+          <ul class="social-list" id="socialList"></ul>
+        </div>
+      </aside>
+
+      <div class="main-content">
+        <nav class="navbar">
+          <ul class="navbar-list" id="navbarList"></ul>
+        </nav>
+
+        <article class="about active" data-page="sobre">
+          <header><h2 class="h2 article-title" data-i18n="about.title"></h2></header>
+          <section class="about-text"><p data-i18n="about.text"></p></section>
+          <section class="service">
+            <h3 class="h3 service-title" data-i18n="about.serviceTitle"></h3>
+            <ul class="service-list" id="serviceList"></ul>
+          </section>
+          <section class="testimonials">
+            <h3 class="h3 testimonials-title" data-i18n="about.testimonialsTitle"></h3>
+            <ul class="testimonials-list has-scrollbar" id="testimonialsList"></ul>
+          </section>
+          <section class="clients">
+            <h3 class="h3 clients-title" data-i18n="about.clientsTitle"></h3>
+            <ul class="clients-list has-scrollbar" id="clientsList"></ul>
+          </section>
+        </article>
+
+        <article class="resume" data-page="curriculo">
+          <header><h2 class="h2 article-title" data-i18n="resume.title"></h2></header>
+          <section class="timeline">
+            <div class="title-wrapper">
+              <div class="icon-box"><ion-icon name="book-outline"></ion-icon></div>
+              <h3 class="h3" data-i18n="resume.educationTitle"></h3>
+            </div>
+            <ol class="timeline-list" id="eduList"></ol>
+          </section>
+          <section class="timeline">
+            <div class="title-wrapper">
+              <div class="icon-box"><ion-icon name="briefcase-outline"></ion-icon></div>
+              <h3 class="h3" data-i18n="resume.experienceTitle"></h3>
+            </div>
+            <ol class="timeline-list" id="expList"></ol>
+          </section>
+          <section class="skill">
+            <h3 class="h3 skills-title" data-i18n="resume.skillsTitle"></h3>
+            <ul class="skills-list content-card" id="skillsList"></ul>
+          </section>
+        </article>
+
+        <article class="portfolio" data-page="portifólio">
+          <header><h2 class="h2 article-title" data-i18n="portfolio.title"></h2></header>
+          <section class="projects">
+            <ul class="filter-list" id="filterList"></ul>
+            <div class="filter-select-box">
+              <button class="filter-select" data-select>
+                <div class="select-value" data-selecct-value></div>
+                <div class="select-icon"><ion-icon name="chevron-down"></ion-icon></div>
+              </button>
+              <ul class="select-list" id="selectList"></ul>
+            </div>
+            <p class="projects-msg" id="projectsMsg" style="display:none;"></p>
+            <ul class="project-list" id="projectList"></ul>
+          </section>
+        </article>
+
+        <article class="blog" data-page="blog">
+          <header><h2 class="h2 article-title" data-i18n="blog.title"></h2></header>
+          <div id="blogContent"></div>
+        </article>
+
+        <article class="contact" data-page="contact">
+          <header><h2 class="h2 article-title" data-i18n="contact.title"></h2></header>
+          <section class="contact-content">
+            <div id="contactInfo"></div>
+            <form class="contact-form" id="contactForm">
+              <ul class="form-list">
+                <li class="form-item"><input type="text" name="fullname" required></li>
+                <li class="form-item"><input type="email" name="email" required></li>
+                <li class="form-item"><textarea name="message" required></textarea></li>
+                <li class="form-item"><button type="submit" disabled data-form-btn></button></li>
+              </ul>
+            </form>
+          </section>
+        </article>
+      </div>
+    </main>
+  `;
+}
+
+/* ---------- Aplica idioma + conteúdo dinâmico ---------- */
+function applyLanguage() {
+  document.documentElement.lang = LANG === 'pt' ? 'pt-BR' : 'en';
+  document.title = t('documentTitle');
+
+  // Traduções com data-i18n
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    el.innerHTML = t(el.dataset.i18n);
+  });
+
+  renderSidebar();
+  renderNavbar();
+  renderServices();
+  renderTestimonials();
+  renderClients();
+  renderContact();
+  renderResume();
+  renderFilters();
+  renderBlog();
+
+  // Reaplica i18n gerado dinamicamente
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    if (!el.innerHTML.trim()) el.innerHTML = t(el.dataset.i18n);
+  });
+}
+
+/* ---------- Sidebar ---------- */
+function renderSidebar() {
+  const dateStr = new Date(PROFILE.birthdate).toLocaleDateString(
+    LANG === 'pt' ? 'pt-BR' : 'en-US',
+    { day: 'numeric', month: 'long', year: 'numeric' }
+  );
+
+  document.getElementById('contactsList').innerHTML = `
+    <li class="contact-item">
+      <div class="icon-box"><ion-icon name="mail-outline"></ion-icon></div>
+      <div class="contact-info">
+        <p class="contact-title">${t('sidebar.email')}</p>
+        <a href="mailto:${PROFILE.email}" class="contact-link">${PROFILE.email}</a>
+      </div>
+    </li>
+    <li class="contact-item">
+      <div class="icon-box"><ion-icon name="phone-portrait-outline"></ion-icon></div>
+      <div class="contact-info">
+        <p class="contact-title">${t('sidebar.phone')}</p>
+        <a href="tel:${PROFILE.phone.replace(/[^+\d]/g, '')}" class="contact-link">${PROFILE.phone}</a>
+      </div>
+    </li>
+    <li class="contact-item">
+      <div class="icon-box"><ion-icon name="calendar-outline"></ion-icon></div>
+      <div class="contact-info">
+        <p class="contact-title">${t('sidebar.birthdate')}</p>
+        <time datetime="${PROFILE.birthdate}">${dateStr}</time>
+      </div>
+    </li>
+    <li class="contact-item">
+      <div class="icon-box"><ion-icon name="location-outline"></ion-icon></div>
+      <div class="contact-info">
+        <p class="contact-title">${t('sidebar.location')}</p>
+        <address>${t('sidebar.locationValue')}</address>
+      </div>
+    </li>`;
+
+  document.getElementById('socialList').innerHTML = (PROFILE.socials || []).map(s => `
+    <li class="social-item">
+      <a target="_blank" href="${s.url}" class="social-link" title="${s.key}">
+        <ion-icon name="${s.icon}"></ion-icon>
+      </a>
+    </li>`).join('');
+}
+
+/* ---------- Navbar ---------- */
+function renderNavbar() {
+  const navItems = [
+    { key: 'nav.about', page: 'sobre' },
+    { key: 'nav.resume', page: 'curriculo' },
+    { key: 'nav.portfolio', page: 'portifólio' },
+    { key: 'nav.blog', page: 'blog' },
+    { key: 'nav.contact', page: 'contact' }
+  ];
+  document.getElementById('navbarList').innerHTML = navItems.map((n, i) => `
+    <li class="navbar-item">
+      <button class="navbar-link ${i === 0 ? 'active' : ''}" data-nav-link data-page-target="${n.page}">${t(n.key)}</button>
+    </li>`).join('') + `
+    <li class="navbar-item lang-item">
+      <button class="navbar-link lang-btn" id="langBtn" title="${t('language.label')}">
+        <span id="langLabel">${LANG === 'pt' ? 'PT' : 'EN'}</span>
+        <ion-icon name="swap-outline"></ion-icon>
+      </button>
+    </li>`;
+
+  document.getElementById('langBtn').addEventListener('click', () => {
+    LANG = LANG === 'pt' ? 'en' : 'pt';
+    localStorage.setItem('lang', LANG);
+    applyLanguage();
+    renderProjects();
+  });
+}
+
+/* ---------- Serviços ---------- */
+function renderServices() {
+  document.getElementById('serviceList').innerHTML = t('about.services').map(s => `
+    <li class="service-item">
+      <div class="service-icon-box">
+        <img src="./assets/images/${s.icon}" alt="${s.title}" width="40">
+      </div>
+      <div class="service-content-box">
+        <h4 class="h4 service-item-title">${s.title}</h4>
+        <p class="service-item-text">${s.text}</p>
+      </div>
+    </li>`).join('');
+}
+
+/* ---------- Depoimentos ---------- */
+function renderTestimonials() {
+  const items = t('testimonials') || [];
+  document.getElementById('testimonialsList').innerHTML = items.map((item, i) => `
+    <li class="testimonials-item">
+      <div class="content-card" data-testimonials-item>
+        <figure class="testimonials-avatar-box">
+          <img src="./assets/images/avatar-${i + 1}.png" alt="${item.name}" width="60" data-testimonials-avatar>
+        </figure>
+        <h4 class="h4 testimonials-item-title" data-testimonials-title>${item.name}</h4>
+        <div class="testimonials-text" data-testimonials-text><p>${item.text}</p></div>
+      </div>
+    </li>`).join('');
+}
+
+/* ---------- Clientes ---------- */
+function renderClients() {
+  document.getElementById('clientsList').innerHTML = Array.from({ length: 6 }, (_, i) => `
+    <li class="clients-item">
+      <a href="#"><img src="./assets/images/logo-${i + 1}-color.png" alt="client logo"></a>
+    </li>`).join('');
+}
+
+/* ---------- Contato ---------- */
+function renderContact() {
+  const ph = t('contact.form');
+  document.getElementById('contactInfo').innerHTML = `
+    <p>${t('contact.subtitle')}</p>
+    <ul class="contact-list">
+      <li class="contact-item">
+        <ion-icon name="mail-outline"></ion-icon>
+        <a href="mailto:${PROFILE.email}">${PROFILE.email}</a>
+      </li>
+      <li class="contact-item">
+        <ion-icon name="phone-portrait-outline"></ion-icon>
+        <a href="tel:${PROFILE.phone.replace(/[^+\d]/g, '')}">${PROFILE.phone}</a>
+      </li>
+      <li class="contact-item">
+        <ion-icon name="logo-linkedin"></ion-icon>
+        <a href="${PROFILE.integrations.linkedin.profileUrl}" target="_blank" rel="noopener">LinkedIn</a>
+      </li>
+      <li class="contact-item">
+        <ion-icon name="logo-github"></ion-icon>
+        <a href="${PROFILE.integrations.github.profileUrl}" target="_blank" rel="noopener">GitHub</a>
+      </li>
+    </ul>`;
+
+  const form = document.getElementById('contactForm');
+  form.querySelector('input[name="fullname"]').placeholder = ph.fullnamePlaceholder;
+  form.querySelector('input[name="email"]').placeholder = ph.emailPlaceholder;
+  form.querySelector('textarea[name="message"]').placeholder = ph.messagePlaceholder;
+  form.querySelector('[data-form-btn]').textContent = ph.submit;
+}
+
+/* ---------- Currículo ---------- */
 function renderResume() {
-  const edu = t('resume.education');
-  const exp = t('resume.experience');
-  const skills = t('resume.skills');
-
-  document.getElementById('eduList').innerHTML = edu.map(item => `
+  document.getElementById('eduList').innerHTML = t('resume.education').map(item => `
     <li class="timeline-item">
       <h4 class="h4 timeline-item-title">${item.title}</h4>
       <span>${item.period}</span>
       <p class="timeline-text">${item.description}</p>
     </li>`).join('');
 
-  document.getElementById('expList').innerHTML = exp.map(item => `
+  document.getElementById('expList').innerHTML = t('resume.experience').map(item => `
     <li class="timeline-item">
       <h4 class="h4 timeline-item-title">${item.title}</h4>
       <span>${item.period}</span>
       <p class="timeline-text">${item.description}</p>
     </li>`).join('');
 
-  document.getElementById('skillsList').innerHTML = skills.map(s => `
+  document.getElementById('skillsList').innerHTML = t('resume.skills').map(s => `
     <li class="skills-item">
       <div class="title-wrapper">
         <h5 class="h5">${s.name}</h5>
         <data value="${s.value}">${s.value}%</data>
       </div>
       <div class="skill-progress-bg">
-        <div class="skill-progress-fill" style="width: ${s.value}%;"></div>
+        <div class="skill-progress-fill" style="width:${s.value}%;"></div>
       </div>
     </li>`).join('');
 }
 
-/* ---------- Filtros do portfólio ---------- */
-const CATEGORY_KEYS = ['all', 'ecommerce', 'financeiro', 'games', 'ia', 'backend', 'seguranca', 'plataformas'];
-
+/* ---------- Filtros ---------- */
 function renderFilters() {
-  const filters = t('portfolio.filters');
-  const filterList = document.getElementById('filterList');
-  const selectList = document.getElementById('selectList');
-
-  filterList.innerHTML = CATEGORY_KEYS.map((key, i) => `
+  const f = t('portfolio.filters');
+  document.getElementById('filterList').innerHTML = CATEGORY_KEYS.map((k, i) => `
     <li class="filter-item">
-      <button data-filter-btn data-filter-key="${key}" class="${i === 0 ? 'active' : ''}">${filters[key]}</button>
+      <button data-filter-btn data-filter-key="${k}" class="${i === 0 ? 'active' : ''}">${f[k]}</button>
     </li>`).join('');
 
-  selectList.innerHTML = CATEGORY_KEYS.map(key => `
+  document.getElementById('selectList').innerHTML = CATEGORY_KEYS.map(k => `
     <li class="select-item">
-      <button data-select-item data-filter-key="${key}">${filters[key]}</button>
+      <button data-select-item data-filter-key="${k}">${f[k]}</button>
     </li>`).join('');
 
-  const selectValue = document.querySelector('[data-selecct-value]');
-  if (selectValue) selectValue.textContent = t('portfolio.selectCategory');
-
-  bindFilterEvents();
+  document.querySelector('[data-selecct-value]').textContent = t('portfolio.selectCategory');
 }
 
-function bindFilterEvents() {
-  document.querySelectorAll('[data-filter-btn]').forEach(btn => {
-    btn.onclick = () => {
-      CURRENT_FILTER = btn.dataset.filterKey;
-      document.querySelectorAll('[data-filter-btn]').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      renderProjects();
-    };
-  });
-
-  document.querySelectorAll('[data-select-item]').forEach(item => {
-    item.onclick = () => {
-      CURRENT_FILTER = item.dataset.filterKey;
-      document.querySelector('[data Selecct-value]').textContent = item.textContent;
-      elementToggleFunc(document.querySelector('[data-select]'));
-      renderProjects();
-    };
-  });
-
-  const select = document.querySelector('[data-select]');
-  if (select) select.onclick = () => elementToggleFunc(select);
-}
-
-/* ---------- Integração GitHub ---------- */
-async function fetchGithubRepos() {
+/* ---------- GitHub ---------- */
+async function loadGithubRepos() {
   const msg = document.getElementById('projectsMsg');
-  if (msg) { msg.style.display = 'block'; msg.textContent = t('portfolio.empty'); }
+  if (msg) { msg.style.display = 'block'; msg.textContent = t('portfolio.loading'); }
 
   try {
-    const res = await fetch(window.PROFILE.integrations.github.reposUrl);
+    const res = await fetch(PROFILE.integrations.github.reposUrl);
     if (!res.ok) throw new Error('GitHub API ' + res.status);
     const data = await res.json();
     GITHUB_REPOS = data.filter(r => !r.fork).map(r => ({
@@ -176,11 +371,12 @@ async function fetchGithubRepos() {
       html_url: r.html_url,
       language: r.language || '',
       topics: r.topics || [],
-      category: inferCategory(r)
+      category: inferCategory(r),
+      has_pages: r.has_pages || false
     }));
-  } catch (err) {
-    console.warn('GitHub API indisponível, usando fallback.', err);
-    GITHUB_REPOS = window.PROFILE.fallbackProjects;
+  } catch (e) {
+    console.warn('GitHub API offline, usando fallback.', e);
+    GITHUB_REPOS = PROFILE.fallbackProjects || [];
   }
 
   if (msg) msg.style.display = 'none';
@@ -188,24 +384,20 @@ async function fetchGithubRepos() {
 }
 
 function inferCategory(repo) {
-  const text = ((repo.name || '') + ' ' + (repo.description || '') + ' ' + (repo.topics || []).join(' ')).toLowerCase();
-  if (/ecommerce|e-commerce|loja|shop|store|marketplace/.test(text)) return 'ecommerce';
-  if (/web3|wallet|blockchain|solidity|defi|financ/.test(text)) return 'financeiro';
-  if (/game|jogo|play|unity|phaser/.test(text)) return 'games';
-  if (/agent|llm|openai|ai-|ia\b|gpt|langchain/.test(text)) return 'ia';
-  if (/api|backend|server|micro|data|etl/.test(text)) return 'backend';
-  if (/security|seguranca|audit|pentest/.test(text)) return 'seguranca';
+  const txt = ((repo.name || '') + ' ' + (repo.description || '') + ' ' + (repo.topics || []).join(' ')).toLowerCase();
+  if (/ecommerce|e-commerce|loja|shop|store|marketplace/.test(txt)) return 'ecommerce';
+  if (/web3|wallet|blockchain|solidity|defi|financ/.test(txt)) return 'financeiro';
+  if (/game|jogo|play|unity|phaser/.test(txt)) return 'games';
+  if (/agent|llm|openai|ai-|ia\b|gpt|langchain/.test(txt)) return 'ia';
+  if (/api|backend|server|micro|data|etl/.test(txt)) return 'backend';
+  if (/security|seguranca|audit|pentest/.test(txt)) return 'seguranca';
   return 'plataformas';
 }
 
 function renderProjects() {
   const list = document.getElementById('projectList');
   const msg = document.getElementById('projectsMsg');
-  if (!list) return;
-
-  const filtered = CURRENT_FILTER === 'all'
-    ? GITHUB_REPOS
-    : GITHUB_REPOS.filter(r => r.category === CURRENT_FILTER);
+  const filtered = CURRENT_FILTER === 'all' ? GITHUB_REPOS : GITHUB_REPOS.filter(r => r.category === CURRENT_FILTER);
 
   if (!filtered.length) {
     list.innerHTML = '';
@@ -222,9 +414,7 @@ function renderProjects() {
       <li class="project-item active" data-filter-item data-category="${r.category}">
         <a href="${r.html_url}" target="_blank" rel="noopener">
           <figure class="project-img">
-            <div class="project-item-icon-box">
-              <ion-icon name="eye-outline"></ion-icon>
-            </div>
+            <div class="project-item-icon-box"><ion-icon name="eye-outline"></ion-icon></div>
             <img src="./assets/images/project-1.jpg" alt="${r.name}" loading="lazy">
           </figure>
           <h3 class="project-title">${r.name}</h3>
@@ -234,72 +424,75 @@ function renderProjects() {
   }).join('');
 }
 
-/* ---------- Blog (LinkedIn articles) ---------- */
+/* ---------- Blog ---------- */
 function renderBlog() {
-  const container = document.getElementById('blog-empty');
-  if (!container) return;
+  const el = document.getElementById('blogContent');
+  const posts = PROFILE.blogPosts || [];
 
-  if (BLOG_POSTS.length === 0) {
-    container.innerHTML = '<p data-i18n="blog.empty">Em breve novos artigos por aqui!</p>';
+  if (!posts.length) {
+    el.innerHTML = `<p class="blog-empty">${t('blog.empty')}</p>`;
     return;
   }
 
-  container.innerHTML = BLOG_POSTS.map(post => `
-    <article data-i18n="blog.post" id="${post.id}">
-      <header>
-        <h2 class="h2 article-title" data-i18n="${post.title}">${post.title}</h2>
-      </header>
-      <section class="blog-content">
-        <p data-i18n="${post.text}">${post.text}</p>
-      </section>
+  el.innerHTML = posts.map(p => `
+    <article class="blog-post">
+      <h3 class="h3 blog-title">${p.title[LANG] || p.title.pt}</h3>
+      <p class="blog-text">${p.text[LANG] || p.text.pt}</p>
+      <a class="blog-link" href="${p.url}" target="_blank" rel="noopener">
+        ${LANG === 'pt' ? 'Ler no LinkedIn' : 'Read on LinkedIn'}
+      </a>
     </article>`).join('');
 }
 
-/* ---------- Formulário de contato ---------- */
-const form = document.querySelector('[data-form]');
-const formInputs = document.querySelectorAll('[data-form-input]');
-const formBtn = document.querySelector('[data-form-btn]');
-
-formInputs.forEach(inp => {
-  inp.addEventListener('input', () => {
-    if (form.checkValidity()) formBtn.removeAttribute('disabled');
-    else formBtn.setAttribute('disabled', '');
+/* ---------- Eventos ---------- */
+function bindEvents() {
+  // Sidebar mobile
+  document.querySelector('[data-sidebar-btn]')?.addEventListener('click', function () {
+    this.closest('[data-sidebar]').classList.toggle('active');
   });
-});
 
-/* ---------- Modal de depoimentos ---------- */
-const testimonialsItem = document.querySelectorAll('[data-testimonials-item]');
-const modalContainer = document.querySelector('[data-modal-container]');
-const modalCloseBtn = document.querySelector('[data-modal-close-btn]');
-const overlay = document.querySelector('[data-overlay]');
-const modalImg = document.querySelector('[data-modal-img]');
-const modalTitle = document.querySelector('[data-modal-title]');
-const modalText = document.querySelector('[data-modal-text]');
+  // Navegação SPA
+  document.querySelectorAll('[data-nav-link]').forEach(link => {
+    link.addEventListener('click', () => {
+      const target = link.dataset.pageTarget;
+      document.querySelectorAll('[data-page]').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('[data-nav-link]').forEach(l => l.classList.remove('active'));
+      document.querySelector(`[data-page="${target}"]`)?.classList.add('active');
+      link.classList.add('active');
+      window.scrollTo(0, 0);
+    });
+  });
 
-function testimonialsModalFunc() {
-  modalContainer?.classList.toggle('active');
-  overlay?.classList.toggle('active');
+  // Filtros (botões)
+  document.querySelectorAll('[data-filter-btn]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      CURRENT_FILTER = btn.dataset.filterKey;
+      document.querySelectorAll('[data-filter-btn]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderProjects();
+    });
+  });
+
+  // Filtros (select mobile)
+  document.querySelectorAll('[data-select-item]').forEach(item => {
+    item.addEventListener('click', () => {
+      CURRENT_FILTER = item.dataset.filterKey;
+      document.querySelector('[data-selecct-value]').textContent = item.textContent;
+      document.querySelector('[data-select]').classList.remove('active');
+      renderProjects();
+    });
+  });
+  document.querySelector('[data-select]')?.addEventListener('click', function () {
+    this.classList.toggle('active');
+  });
+
+  // Formulário
+  const form = document.getElementById('contactForm');
+  const btn = form?.querySelector('[data-form-btn]');
+  form?.querySelectorAll('input,textarea').forEach(inp => {
+    inp.addEventListener('input', () => {
+      if (form.checkValidity()) btn?.removeAttribute('disabled');
+      else btn?.setAttribute('disabled', '');
+    });
+  });
 }
-
-testimonialsItem.forEach(item => {
-  item.addEventListener('click', () => {
-    if (!modalContainer) return;
-    modalImg.src = item.querySelector('[data-testimonials-avatar]').src;
-    modalImg.alt = item.querySelector('[data-testimonials-avatar]').alt;
-    modalTitle.innerHTML = item.querySelector('[data-testimonials-title]').innerHTML;
-    modalText.innerHTML = item.querySelector('[data-testimonials-text]').innerHTML;
-    testimonialsModalFunc();
-  });
-});
-
-modalCloseBtn?.addEventListener('click', testimonialsModalFunc);
-overlay?.addEventListener('click', testimonialsModalFunc);
-
-/* ---------- Boot ---------- */
-document.getElementById('langBtn')?.addEventListener('click', toggleLang);
-
-applyTranslations();
-renderResume();
-renderFilters();
-fetchGithubRepos();
-renderBlog();
