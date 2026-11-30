@@ -1880,3 +1880,149 @@ textarea.form-input::-webkit-resizer { display: none; }
   .timeline-text { max-width: 700px; }
 
 }
+/*-----------------------------------*\
+  #I18N / LANGUAGE SWITCHER
+\*-----------------------------------*/
+
+.lang-item { margin-left: auto; }
+
+.lang-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--orange-yellow-crayola);
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--jet);
+  border-radius: 6px;
+  padding: 4px 10px;
+  transition: all 0.25s ease;
+}
+
+.lang-btn:hover {
+  background: var(--orange-yellow-crayola);
+  color: var(--smoky-black);
+}
+
+.lang-btn ion-icon { font-size: 14px; }
+
+/*-----------------------------------*\
+  #CV BUTTON (resume header)
+\*-----------------------------------*/
+
+.cv-btn {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 8px 18px;
+  background: var(--orange-yellow-crayola);
+  color: var(--smoky-black);
+  border-radius: 8px;
+  font-size: var(--fs-7);
+  font-weight: 500;
+  text-decoration: none;
+  transition: opacity 0.25s ease;
+}
+
+.cv-btn:hover { opacity: 0.85; }
+
+/*-----------------------------------*\
+  #PROJECTS MESSAGE
+\*-----------------------------------*/
+
+.projects-msg {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 20px;
+  color: var(--light-gray-70);
+  font-size: var(--fs-6);
+}
+
+/*-----------------------------------*\
+  #BLOG EMPTY
+\*-----------------------------------*/
+
+.blog-empty {
+  padding: 40px 0;
+  text-align: center;
+  color: var(--light-gray-70);
+  font-size: var(--fs-5);
+}
+
+/*-----------------------------------*\
+  #CONTACT
+\*-----------------------------------*/
+
+.contact-content {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 30px;
+  margin-top: 30px;
+}
+
+.contact-list {
+  list-style: none;
+  padding: 0;
+  margin: 20px 0 0;
+}
+
+.contact-list .contact-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  color: var(--light-gray);
+  font-size: var(--fs-6);
+}
+
+.contact-list .contact-item ion-icon {
+  color: var(--orange-yellow-crayola);
+  font-size: 18px;
+}
+
+.contact-form .form-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.contact-form .form-item { margin-bottom: 15px; }
+
+.contact-form input,
+.contact-form textarea {
+  width: 100%;
+  background: var(--bg-gradient-jet);
+  border: 1px solid var(--jet);
+  border-radius: 8px;
+  padding: 12px 14px;
+  color: var(--white-2);
+  font-family: var(--ff-poppins);
+  font-size: var(--fs-6);
+  outline: none;
+  transition: border-color 0.25s ease;
+}
+
+.contact-form input:focus,
+.contact-form textarea:focus { border-color: var(--orange-yellow-crayola); }
+
+.contact-form textarea { resize: vertical; min-height: 100px; }
+
+.contact-form button {
+  background: var(--orange-yellow-crayola);
+  color: var(--smoky-black);
+  border: none;
+  border-radius: 8px;
+  padding: 12px 24px;
+  font-family: var(--ff-poppins);
+  font-size: var(--fs-6);
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 0.25s ease;
+}
+
+.contact-form button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+@media (max-width: 768px) {
+  .contact-content { grid-template-columns: 1fr; }
+}

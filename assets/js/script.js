@@ -1,159 +1,270 @@
+/* ============================================================
+   CURRÍCULO INTERATIVO — script principal
+   - Alternância de idioma (PT-BR padrão / EN)
+   - Navegação SPA
+   - Integração GitHub API (projetos) + LinkedIn
+   ============================================================ */
 'use strict';
 
+/* ---------- Estado global ---------- */
+let LANG = localStorage.getItem('lang') || 'pt';
+let CURRENT_FILTER = 'all';
+let GITHUB_REPOS = [];
 
-
-// element toggle function
-const elementToggleFunc = function (elem) { elem.classList.toggle("active"); }
-
-
-
-// sidebar variables
-const sidebar = document.querySelector("[data-sidebar]");
-const sidebarBtn = document.querySelector("[data-sidebar-btn]");
-
-// sidebar toggle functionality for mobile
-sidebarBtn.addEventListener("click", function () { elementToggleFunc(sidebar); });
-
-
-
-// testimonials variables
-const testimonialsItem = document.querySelectorAll("[data-testimonials-item]");
-const modalContainer = document.querySelector("[data-modal-container]");
-const modalCloseBtn = document.querySelector("[data-modal-close-btn]");
-const overlay = document.querySelector("[data-overlay]");
-
-// modal variable
-const modalImg = document.querySelector("[data-modal-img]");
-const modalTitle = document.querySelector("[data-modal-title]");
-const modalText = document.querySelector("[data-modal-text]");
-
-// modal toggle function
-const testimonialsModalFunc = function () {
-  modalContainer.classList.toggle("active");
-  overlay.classList.toggle("active");
+/* ---------- Helpers i18n ---------- */
+function t(path) {
+  const parts = path.split('.');
+  let cur = window.I18N[LANG];
+  for (const p of parts) {
+    if (cur == null) return path;
+    cur = p.endsWith(']')
+      ? cur[parseInt(p.match(/\[(\d+)\]/)[1], 10)]
+      : cur[p];
+  }
+  return cur ?? path;
 }
 
-// add click event to all modal items
-for (let i = 0; i < testimonialsItem.length; i++) {
+function applyTranslations() {
+  document.documentElement.lang = LANG === 'pt' ? 'pt-BR' : 'en';
+  document.title = t('documentTitle');
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    el.innerHTML = t(key);
+  });
+  const langLabel = document.getElementById('langLabel');
+  if (langLabel) langLabel.textContent = LANG === 'pt' ? 'PT' : 'EN';
+}
 
-  testimonialsItem[i].addEventListener("click", function () {
+/* ---------- Alternância de idioma ---------- */
+function toggleLang() {
+  LANG = LANG === 'pt' ? 'en' : 'pt';
+  localStorage.setItem('lang', LANG);
+  applyTranslations();
+  renderResume();
+  renderFilters();
+  renderProjects();
+}
 
-    modalImg.src = this.querySelector("[data-testimonials-avatar]").src;
-    modalImg.alt = this.querySelector("[data-testimonials-avatar]").alt;
-    modalTitle.innerHTML = this.querySelector("[data-testimonials-title]").innerHTML;
-    modalText.innerHTML = this.querySelector("[data-testimonials-text]").innerHTML;
+/* ---------- Toggle genérico ---------- */
+const elementToggleFunc = (elem) => elem.classList.toggle('active');
 
-    testimonialsModalFunc();
+/* ---------- Sidebar mobile ---------- */
+const sidebar = document.querySelector('[data-sidebar]');
+const sidebarBtn = document.querySelector('[data-sidebar-btn]');
+sidebarBtn?.addEventListener('click', () => elementToggleFunc(sidebar));
 
+/* ---------- Navegação SPA ---------- */
+const navigationLinks = document.querySelectorAll('[data-nav-link]');
+const pages = document.querySelectorAll('[data-page]');
+
+navigationLinks.forEach(link => {
+  link.addEventListener('click', () => {
+    const target = link.getAttribute('data-i18n'); // chave i18n → página
+    pages.forEach(p => p.classList.remove('active'));
+    navigationLinks.forEach(l => l.classList.remove('active'));
+    const page = document.querySelector(`[data-page="${target.replace('nav.', '')}"]`);
+    if (page) page.classList.add('active');
+    link.classList.add('active');
+    window.scrollTo(0, 0);
+  });
+});
+
+/* ---------- Currículo (dinâmico) ---------- */
+function renderResume() {
+  const edu = t('resume.education');
+  const exp = t('resume.experience');
+  const skills = t('resume.skills');
+
+  document.getElementById('eduList').innerHTML = edu.map(item => `
+    <li class="timeline-item">
+      <h4 class="h4 timeline-item-title">${item.title}</h4>
+      <span>${item.period}</span>
+      <p class="timeline-text">${item.description}</p>
+    </li>`).join('');
+
+  document.getElementById('expList').innerHTML = exp.map(item => `
+    <li class="timeline-item">
+      <h4 class="h4 timeline-item-title">${item.title}</h4>
+      <span>${item.period}</span>
+      <p class="timeline-text">${item.description}</p>
+    </li>`).join('');
+
+  document.getElementById('skillsList').innerHTML = skills.map(s => `
+    <li class="skills-item">
+      <div class="title-wrapper">
+        <h5 class="h5">${s.name}</h5>
+        <data value="${s.value}">${s.value}%</data>
+      </div>
+      <div class="skill-progress-bg">
+        <div class="skill-progress-fill" style="width: ${s.value}%;"></div>
+      </div>
+    </li>`).join('');
+}
+
+/* ---------- Filtros do portfólio ---------- */
+const CATEGORY_KEYS = ['all', 'ecommerce', 'financeiro', 'games', 'ia', 'backend', 'seguranca', 'plataformas'];
+
+function renderFilters() {
+  const filters = t('portfolio.filters');
+  const filterList = document.getElementById('filterList');
+  const selectList = document.getElementById('selectList');
+
+  filterList.innerHTML = CATEGORY_KEYS.map((key, i) => `
+    <li class="filter-item">
+      <button data-filter-btn data-filter-key="${key}" class="${i === 0 ? 'active' : ''}">${filters[key]}</button>
+    </li>`).join('');
+
+  selectList.innerHTML = CATEGORY_KEYS.map(key => `
+    <li class="select-item">
+      <button data-select-item data-filter-key="${key}">${filters[key]}</button>
+    </li>`).join('');
+
+  const selectValue = document.querySelector('[data-selecct-value]');
+  if (selectValue) selectValue.textContent = t('portfolio.selectCategory');
+
+  bindFilterEvents();
+}
+
+function bindFilterEvents() {
+  document.querySelectorAll('[data-filter-btn]').forEach(btn => {
+    btn.onclick = () => {
+      CURRENT_FILTER = btn.dataset.filterKey;
+      document.querySelectorAll('[data-filter-btn]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderProjects();
+    };
   });
 
-}
-
-// add click event to modal close button
-modalCloseBtn.addEventListener("click", testimonialsModalFunc);
-overlay.addEventListener("click", testimonialsModalFunc);
-
-
-
-// custom select variables
-const select = document.querySelector("[data-select]");
-const selectItems = document.querySelectorAll("[data-select-item]");
-const selectValue = document.querySelector("[data-selecct-value]");
-const filterBtn = document.querySelectorAll("[data-filter-btn]");
-
-select.addEventListener("click", function () { elementToggleFunc(this); });
-
-// add event in all select items
-for (let i = 0; i < selectItems.length; i++) {
-  selectItems[i].addEventListener("click", function () {
-
-    let selectedValue = this.innerText.toLowerCase();
-    selectValue.innerText = this.innerText;
-    elementToggleFunc(select);
-    filterFunc(selectedValue);
-
+  document.querySelectorAll('[data-select-item]').forEach(item => {
+    item.onclick = () => {
+      CURRENT_FILTER = item.dataset.filterKey;
+      document.querySelector('[data-selecct-value]').textContent = item.textContent;
+      elementToggleFunc(document.querySelector('[data-select]'));
+      renderProjects();
+    };
   });
+
+  const select = document.querySelector('[data-select]');
+  if (select) select.onclick = () => elementToggleFunc(select);
 }
 
-// filter variables
-const filterItems = document.querySelectorAll("[data-filter-item]");
+/* ---------- Integração GitHub ---------- */
+async function fetchGithubRepos() {
+  const msg = document.getElementById('projectsMsg');
+  if (msg) { msg.style.display = 'block'; msg.textContent = t('portfolio.loading'); }
 
-const filterFunc = function (selectedValue) {
-
-  for (let i = 0; i < filterItems.length; i++) {
-
-    if (selectedValue === "all") {
-      filterItems[i].classList.add("active");
-    } else if (selectedValue === filterItems[i].dataset.category) {
-      filterItems[i].classList.add("active");
-    } else {
-      filterItems[i].classList.remove("active");
-    }
-
+  try {
+    const res = await fetch(window.PROFILE.integrations.github.reposUrl);
+    if (!res.ok) throw new Error('GitHub API ' + res.status);
+    const data = await res.json();
+    GITHUB_REPOS = data.filter(r => !r.fork).map(r => ({
+      name: r.name,
+      description: r.description || '',
+      html_url: r.html_url,
+      language: r.language || '',
+      topics: r.topics || [],
+      category: inferCategory(r)
+    }));
+  } catch (err) {
+    console.warn('GitHub API indisponível, usando fallback.', err);
+    GITHUB_REPOS = window.PROFILE.fallbackProjects;
   }
 
+  if (msg) msg.style.display = 'none';
+  renderProjects();
 }
 
-// add event in all filter button items for large screen
-let lastClickedBtn = filterBtn[0];
+function inferCategory(repo) {
+  const text = ((repo.name || '') + ' ' + (repo.description || '') + ' ' + (repo.topics || []).join(' ')).toLowerCase();
+  if (/ecommerce|e-commerce|loja|shop|store|marketplace/.test(text)) return 'ecommerce';
+  if (/web3|wallet|blockchain|solidity|defi|financ/.test(text)) return 'financeiro';
+  if (/game|jogo|play|unity|phaser/.test(text)) return 'games';
+  if (/agent|llm|openai|ai-|ia\b|gpt|langchain/.test(text)) return 'ia';
+  if (/api|backend|server|micro|data|etl/.test(text)) return 'backend';
+  if (/security|seguranca|audit|pentest/.test(text)) return 'seguranca';
+  return 'plataformas';
+}
 
-for (let i = 0; i < filterBtn.length; i++) {
+function renderProjects() {
+  const list = document.getElementById('projectList');
+  const msg = document.getElementById('projectsMsg');
+  if (!list) return;
 
-  filterBtn[i].addEventListener("click", function () {
+  const filtered = CURRENT_FILTER === 'all'
+    ? GITHUB_REPOS
+    : GITHUB_REPOS.filter(r => r.category === CURRENT_FILTER);
 
-    let selectedValue = this.innerText.toLowerCase();
-    selectValue.innerText = this.innerText;
-    filterFunc(selectedValue);
+  if (!filtered.length) {
+    list.innerHTML = '';
+    if (msg) { msg.style.display = 'block'; msg.textContent = t('portfolio.empty'); }
+    return;
+  }
+  if (msg) msg.style.display = 'none';
 
-    lastClickedBtn.classList.remove("active");
-    this.classList.add("active");
-    lastClickedBtn = this;
+  list.innerHTML = filtered.map(r => {
+    const desc = typeof r.description === 'object'
+      ? (r.description[LANG] || r.description.pt || '')
+      : r.description;
+    return `
+      <li class="project-item active" data-filter-item data-category="${r.category}">
+        <a href="${r.html_url}" target="_blank" rel="noopener">
+          <figure class="project-img">
+            <div class="project-item-icon-box">
+              <ion-icon name="eye-outline"></ion-icon>
+            </div>
+            <img src="./assets/images/project-1.jpg" alt="${r.name}" loading="lazy">
+          </figure>
+          <h3 class="project-title">${r.name}</h3>
+          <p class="project-category">${desc}</p>
+        </a>
+      </li>`;
+  }).join('');
+}
 
+/* ---------- Formulário de contato ---------- */
+const form = document.querySelector('[data-form]');
+const formInputs = document.querySelectorAll('[data-form-input]');
+const formBtn = document.querySelector('[data-form-btn]');
+
+formInputs.forEach(inp => {
+  inp.addEventListener('input', () => {
+    if (form.checkValidity()) formBtn.removeAttribute('disabled');
+    else formBtn.setAttribute('disabled', '');
   });
+});
 
+/* ---------- Modal de depoimentos ---------- */
+const testimonialsItem = document.querySelectorAll('[data-testimonials-item]');
+const modalContainer = document.querySelector('[data-modal-container]');
+const modalCloseBtn = document.querySelector('[data-modal-close-btn]');
+const overlay = document.querySelector('[data-overlay]');
+const modalImg = document.querySelector('[data-modal-img]');
+const modalTitle = document.querySelector('[data-modal-title]');
+const modalText = document.querySelector('[data-modal-text]');
+
+function testimonialsModalFunc() {
+  modalContainer?.classList.toggle('active');
+  overlay?.classList.toggle('active');
 }
 
-
-
-// contact form variables
-const form = document.querySelector("[data-form]");
-const formInputs = document.querySelectorAll("[data-form-input]");
-const formBtn = document.querySelector("[data-form-btn]");
-
-// add event to all form input field
-for (let i = 0; i < formInputs.length; i++) {
-  formInputs[i].addEventListener("input", function () {
-
-    // check form validation
-    if (form.checkValidity()) {
-      formBtn.removeAttribute("disabled");
-    } else {
-      formBtn.setAttribute("disabled", "");
-    }
-
+testimonialsItem.forEach(item => {
+  item.addEventListener('click', () => {
+    if (!modalContainer) return;
+    modalImg.src = item.querySelector('[data-testimonials-avatar]').src;
+    modalImg.alt = item.querySelector('[data-testimonials-avatar]').alt;
+    modalTitle.innerHTML = item.querySelector('[data-testimonials-title]').innerHTML;
+    modalText.innerHTML = item.querySelector('[data-testimonials-text]').innerHTML;
+    testimonialsModalFunc();
   });
-}
+});
 
+modalCloseBtn?.addEventListener('click', testimonialsModalFunc);
+overlay?.addEventListener('click', testimonialsModalFunc);
 
+/* ---------- Boot ---------- */
+document.getElementById('langBtn')?.addEventListener('click', toggleLang);
 
-// page navigation variables
-const navigationLinks = document.querySelectorAll("[data-nav-link]");
-const pages = document.querySelectorAll("[data-page]");
-
-// add event to all nav link
-for (let i = 0; i < navigationLinks.length; i++) {
-  navigationLinks[i].addEventListener("click", function () {
-
-    for (let i = 0; i < pages.length; i++) {
-      if (this.innerHTML.toLowerCase() === pages[i].dataset.page) {
-        pages[i].classList.add("active");
-        navigationLinks[i].classList.add("active");
-        window.scrollTo(0, 0);
-      } else {
-        pages[i].classList.remove("active");
-        navigationLinks[i].classList.remove("active");
-      }
-    }
-
-  });
-}
+applyTranslations();
+renderResume();
+renderFilters();
+fetchGithubRepos();
