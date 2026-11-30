@@ -1,17 +1,14 @@
 /* ============================================================
    CURRÍCULO INTERATIVO — renderização 100% dinâmica
-   Todo o conteúdo vem de window.PROFILE (data.js) + window.I18N
    ============================================================ */
 'use strict';
 
-/* ---------- Estado ---------- */
 let LANG = localStorage.getItem('lang') || 'pt';
 let CURRENT_FILTER = 'all';
 let GITHUB_REPOS = [];
 
 const CATEGORY_KEYS = ['all', 'ecommerce', 'financeiro', 'games', 'ia', 'backend', 'seguranca', 'plataformas'];
 
-/* ---------- i18n helper ---------- */
 function t(path) {
   const parts = path.split('.');
   let cur = window.I18N?.[LANG];
@@ -27,7 +24,6 @@ function t(path) {
   return cur ?? path;
 }
 
-/* ---------- Boot ---------- */
 document.addEventListener('DOMContentLoaded', () => {
   buildShell();
   applyLanguage();
@@ -35,7 +31,6 @@ document.addEventListener('DOMContentLoaded', () => {
   loadGithubRepos();
 });
 
-/* ---------- Constrói o HTML base ---------- */
 function buildShell() {
   document.body.innerHTML = `
     <main>
@@ -145,12 +140,10 @@ function buildShell() {
   `;
 }
 
-/* ---------- Aplica idioma + conteúdo dinâmico ---------- */
 function applyLanguage() {
   document.documentElement.lang = LANG === 'pt' ? 'pt-BR' : 'en';
   document.title = t('documentTitle');
 
-  // Traduções com data-i18n
   document.querySelectorAll('[data-i18n]').forEach(el => {
     el.innerHTML = t(el.dataset.i18n);
   });
@@ -164,14 +157,8 @@ function applyLanguage() {
   renderResume();
   renderFilters();
   renderBlog();
-
-  // Reaplica i18n gerado dinamicamente
-  document.querySelectorAll('[data-i18n]').forEach(el => {
-    if (!el.innerHTML.trim()) el.innerHTML = t(el.dataset.i18n);
-  });
 }
 
-/* ---------- Sidebar ---------- */
 function renderSidebar() {
   const dateStr = new Date(PROFILE.birthdate).toLocaleDateString(
     LANG === 'pt' ? 'pt-BR' : 'en-US',
@@ -216,7 +203,6 @@ function renderSidebar() {
     </li>`).join('');
 }
 
-/* ---------- Navbar ---------- */
 function renderNavbar() {
   const navItems = [
     { key: 'nav.about', page: 'sobre' },
@@ -244,7 +230,6 @@ function renderNavbar() {
   });
 }
 
-/* ---------- Serviços ---------- */
 function renderServices() {
   document.getElementById('serviceList').innerHTML = t('about.services').map(s => `
     <li class="service-item">
@@ -258,7 +243,6 @@ function renderServices() {
     </li>`).join('');
 }
 
-/* ---------- Depoimentos ---------- */
 function renderTestimonials() {
   const items = t('testimonials') || [];
   document.getElementById('testimonialsList').innerHTML = items.map((item, i) => `
@@ -273,7 +257,6 @@ function renderTestimonials() {
     </li>`).join('');
 }
 
-/* ---------- Clientes ---------- */
 function renderClients() {
   document.getElementById('clientsList').innerHTML = Array.from({ length: 6 }, (_, i) => `
     <li class="clients-item">
@@ -281,7 +264,6 @@ function renderClients() {
     </li>`).join('');
 }
 
-/* ---------- Contato ---------- */
 function renderContact() {
   const ph = t('contact.form');
   document.getElementById('contactInfo').innerHTML = `
@@ -312,7 +294,6 @@ function renderContact() {
   form.querySelector('[data-form-btn]').textContent = ph.submit;
 }
 
-/* ---------- Currículo ---------- */
 function renderResume() {
   document.getElementById('eduList').innerHTML = t('resume.education').map(item => `
     <li class="timeline-item">
@@ -340,7 +321,6 @@ function renderResume() {
     </li>`).join('');
 }
 
-/* ---------- Filtros ---------- */
 function renderFilters() {
   const f = t('portfolio.filters');
   document.getElementById('filterList').innerHTML = CATEGORY_KEYS.map((k, i) => `
@@ -356,7 +336,6 @@ function renderFilters() {
   document.querySelector('[data-selecct-value]').textContent = t('portfolio.selectCategory');
 }
 
-/* ---------- GitHub ---------- */
 async function loadGithubRepos() {
   const msg = document.getElementById('projectsMsg');
   if (msg) { msg.style.display = 'block'; msg.textContent = t('portfolio.loading'); }
@@ -424,7 +403,6 @@ function renderProjects() {
   }).join('');
 }
 
-/* ---------- Blog ---------- */
 function renderBlog() {
   const el = document.getElementById('blogContent');
   const posts = PROFILE.blogPosts || [];
@@ -444,55 +422,63 @@ function renderBlog() {
     </article>`).join('');
 }
 
-/* ---------- Eventos ---------- */
 function bindEvents() {
-  // Sidebar mobile
-  document.querySelector('[data-sidebar-btn]')?.addEventListener('click', function () {
-    this.closest('[data-sidebar]').classList.toggle('active');
-  });
-
-  // Navegação SPA
-  document.querySelectorAll('[data-nav-link]').forEach(link => {
-    link.addEventListener('click', () => {
-      const target = link.dataset.pageTarget;
+  // Navegação SPA — DELEGAÇÃO DE EVENTOS (funciona mesmo após re-render)
+  document.body.addEventListener('click', (e) => {
+    const navLink = e.target.closest('[data-nav-link]');
+    if (navLink) {
+      const target = navLink.dataset.pageTarget;
       document.querySelectorAll('[data-page]').forEach(p => p.classList.remove('active'));
       document.querySelectorAll('[data-nav-link]').forEach(l => l.classList.remove('active'));
-      document.querySelector(`[data-page="${target}"]`)?.classList.add('active');
-      link.classList.add('active');
+      const pageEl = document.querySelector(`[data-page="${target}"]`);
+      if (pageEl) pageEl.classList.add('active');
+      navLink.classList.add('active');
       window.scrollTo(0, 0);
-    });
+    }
+  });
+
+  // Sidebar mobile
+  document.body.addEventListener('click', (e) => {
+    if (e.target.closest('[data-sidebar-btn]')) {
+      document.querySelector('[data-sidebar]')?.classList.toggle('active');
+    }
   });
 
   // Filtros (botões)
-  document.querySelectorAll('[data-filter-btn]').forEach(btn => {
-    btn.addEventListener('click', () => {
+  document.body.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-filter-btn]');
+    if (btn) {
       CURRENT_FILTER = btn.dataset.filterKey;
       document.querySelectorAll('[data-filter-btn]').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       renderProjects();
-    });
+    }
   });
 
   // Filtros (select mobile)
-  document.querySelectorAll('[data-select-item]').forEach(item => {
-    item.addEventListener('click', () => {
+  document.body.addEventListener('click', (e) => {
+    const item = e.target.closest('[data-select-item]');
+    if (item) {
       CURRENT_FILTER = item.dataset.filterKey;
       document.querySelector('[data-selecct-value]').textContent = item.textContent;
-      document.querySelector('[data-select]').classList.remove('active');
+      document.querySelector('[data-select]')?.classList.remove('active');
       renderProjects();
-    });
+    }
   });
-  document.querySelector('[data-select]')?.addEventListener('click', function () {
-    this.classList.toggle('active');
+
+  document.body.addEventListener('click', (e) => {
+    if (e.target.closest('[data-select]')) {
+      document.querySelector('[data-select]')?.classList.toggle('active');
+    }
   });
 
   // Formulário
-  const form = document.getElementById('contactForm');
-  const btn = form?.querySelector('[data-form-btn]');
-  form?.querySelectorAll('input,textarea').forEach(inp => {
-    inp.addEventListener('input', () => {
-      if (form.checkValidity()) btn?.removeAttribute('disabled');
+  document.body.addEventListener('input', (e) => {
+    if (e.target.matches('#contactForm input, #contactForm textarea')) {
+      const form = document.getElementById('contactForm');
+      const btn = form?.querySelector('[data-form-btn]');
+      if (form?.checkValidity()) btn?.removeAttribute('disabled');
       else btn?.setAttribute('disabled', '');
-    });
+    }
   });
 }
