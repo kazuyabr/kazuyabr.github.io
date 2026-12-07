@@ -345,6 +345,17 @@ main {
 .avatar-box {
   background: var(--bg-gradient-onyx);
   border-radius: 20px;
+  overflow: hidden;
+  width: 100px;
+  height: 100px;
+}
+
+.avatar-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  aspect-ratio: 1 / 1;
 }
 
 .info-content .name {
@@ -1349,9 +1360,13 @@ textarea.form-input::-webkit-resizer { display: none; }
 
   .sidebar-info { gap: 25px; }
 
-  .avatar-box { border-radius: 30px; }
+  .avatar-box { 
+    border-radius: 30px;
+    width: 120px;
+    height: 120px;
+  }
 
-  .avatar-box img { width: 120px; }
+  .avatar-box img { width: 100%; }
 
   .info-content .name { margin-bottom: 15px; }
 
@@ -1847,7 +1862,10 @@ textarea.form-input::-webkit-resizer { display: none; }
 
   .sidebar-info { flex-direction: column; }
 
-  .avatar-box img { width: 150px; }
+  .avatar-box {
+    width: 150px;
+    height: 150px;
+  }
 
   .info-content .name {
     white-space: nowrap;

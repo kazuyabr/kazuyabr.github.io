@@ -41,7 +41,7 @@ function buildShell() {
       <aside class="sidebar" data-sidebar>
         <div class="sidebar-info">
           <figure class="avatar-box">
-            <img src="${PROFILE.avatar}" alt="${PROFILE.name}" width="80">
+            <img src="${PROFILE.avatar}" alt="${PROFILE.name}">
           </figure>
           <div class="info-content">
             <h1 class="name" title="${PROFILE.name}">${PROFILE.name}</h1>
