@@ -8,7 +8,7 @@ window.PROFILE = {
   name: "Sulivan Leite",
   avatar: "./assets/images/my-avatar.png",
   birthdate: "1991-06-26",
-  email: "sulivan.leite@jogatinando.com.br",
+  email: "sulivan.lineage2@gmail.com",
   phone: "+55 (15) 99845-4136",
   site: "https://www.jogatinando.com.br/",
 
